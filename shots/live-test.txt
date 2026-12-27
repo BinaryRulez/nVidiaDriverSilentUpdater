@@ -1,8 +1,0 @@
-﻿nVidiaDriverSilentUpdater 1.0.0 live test
-     GeForce RTX 4070 Laptop GPU: 621.47, https://us.download.nvidia.com/Windows/621.47/621.47-notebook-win10-win11-64bit-international-dch-whql.exe, https://www.nvidia.com/en-us/drivers/details/288951/
-     GeForce RTX 3060: 621.47, https://us.download.nvidia.com/Windows/621.47/621.47-desktop-win10-win11-64bit-international-dch-whql.exe, https://www.nvidia.com/en-us/drivers/details/288950/
-     GeForce GTX 1060 6GB: 582.78, https://us.download.nvidia.com/Windows/582.78/582.78-desktop-win10-win11-64bit-international-dch-whql.exe, https://www.nvidia.com/en-us/drivers/details/280034/
-OK   NVIDIA's answers
-     Downloading, Verifying, Installing, then Finished|-436207360|0| in 101 s
-OK   driver update
-PASSED

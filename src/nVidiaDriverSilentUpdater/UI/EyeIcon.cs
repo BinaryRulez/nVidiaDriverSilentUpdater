@@ -46,7 +46,7 @@ namespace nVidiaDriverSilentUpdater.UI
                 if (state == IconState.Idle) return bitmap;
 
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                float d = size * 0.6f, x = size - d, y = size - d;
+                float d = size * (state == IconState.Available ? 0.45f : 0.6f), x = size - d, y = size - d;
                 // Clear a ring around the badge, so that it stands out on any taskbar color.
                 g.CompositingMode = CompositingMode.SourceCopy;
                 using (var clear = new SolidBrush(Color.Transparent)) g.FillEllipse(clear, x - size * 0.07f, y - size * 0.07f, d * 1.3f, d * 1.3f);

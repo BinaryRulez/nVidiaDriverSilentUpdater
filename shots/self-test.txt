@@ -1,8 +1,0 @@
-﻿nVidiaDriverSilentUpdater 1.0.0 self-test
-     no NVIDIA card
-OK   graphics card
-OK   signatures
-OK   icons
-OK   warning
-OK   window
-PASSED

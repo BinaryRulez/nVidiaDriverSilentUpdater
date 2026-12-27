@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -82,17 +82,6 @@ jobs:
           Get-Content (Join-Path $out 'live-test.txt') -Encoding utf8
           if (Test-Path (Join-Path $out 'error.log')) { Get-Content (Join-Path $out 'error.log') -Encoding utf8 }
           if ($p.ExitCode -ne 0) { throw 'Live test failed' }
-
-      - name: TEMPORARY screenshots
-        if: always() && github.event_name == 'pull_request'
-        shell: bash
-        run: |
-          git fetch origin "$GITHUB_HEAD_REF" && git checkout -f -B shots FETCH_HEAD
-          mkdir -p shots && cp "$RUNNER_TEMP"/self-test/* shots/
-          git add -f shots
-          git -c user.name=ci -c user.email=ci@localhost commit -m "Screenshots [skip ci]"
-          git push origin "shots:$GITHUB_HEAD_REF"
-          git checkout -f "$GITHUB_SHA"
 
       - name: Install, start, uninstall
         shell: pwsh
