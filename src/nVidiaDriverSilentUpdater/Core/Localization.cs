@@ -10,11 +10,11 @@ namespace nVidiaDriverSilentUpdater.Core
 
         // Menu
         public string MenuInstallDriverFormat, MenuCheckDriver, MenuOpen, MenuReleaseNotesFormat, MenuLanguage, MenuLanguageSystem,
-            MenuCheckUpdates, MenuInstallUpdateFormat, MenuAboutFormat, MenuQuit;
+            UpdateSubject, MenuAboutFormat, MenuQuit;
 
         // Tray
         public string TooltipIdle, TooltipCurrentFormat, TooltipAvailableFormat, TooltipUpdating;
-        public string InstalledFormat, UpdatedFormat, UpToDateFormat, UpdateAvailableFormat, UpdateCheckFailedFormat, UpdateDownloading, UpdateFailedFormat;
+        public string InstalledFormat, UpdatedFormat;
         public string UninstallConfirm, UninstallDone, StartFailedFormat;
 
         // Driver: {0} = version
@@ -45,8 +45,7 @@ namespace nVidiaDriverSilentUpdater.Core
             MenuReleaseNotesFormat = "Release notes for driver {0}",
             MenuLanguage = "Language",
             MenuLanguageSystem = "System default",
-            MenuCheckUpdates = "Check for updates of this app",
-            MenuInstallUpdateFormat = "Install app update v{0}",
+            UpdateSubject = " of this app",
             MenuAboutFormat = "nVidiaDriverSilentUpdater {0} on GitHub",
             MenuQuit = "Quit",
             TooltipIdle = "nVidiaDriverSilentUpdater",
@@ -55,11 +54,6 @@ namespace nVidiaDriverSilentUpdater.Core
             TooltipUpdating = "NVIDIA driver update in progress",
             InstalledFormat = "Version {0} is installed. It looks for a new NVIDIA driver every day.",
             UpdatedFormat = "Updated to version {0}.",
-            UpToDateFormat = "Version {0} of the app is up to date.",
-            UpdateAvailableFormat = "App update available: v{0} (right click the icon to install it)",
-            UpdateCheckFailedFormat = "Could not check for app updates: {0}",
-            UpdateDownloading = "Downloading the app update…",
-            UpdateFailedFormat = "App update failed: {0}",
             UninstallConfirm = "Uninstall nVidiaDriverSilentUpdater and delete its settings? Your NVIDIA driver stays installed.",
             UninstallDone = "nVidiaDriverSilentUpdater has been uninstalled.",
             StartFailedFormat = "nVidiaDriverSilentUpdater could not start: {0}",
@@ -107,8 +101,7 @@ namespace nVidiaDriverSilentUpdater.Core
             MenuReleaseNotesFormat = "Nouveautés du pilote {0}",
             MenuLanguage = "Langue",
             MenuLanguageSystem = "Langue du système",
-            MenuCheckUpdates = "Rechercher une mise à jour de l'utilitaire",
-            MenuInstallUpdateFormat = "Installer la mise à jour v{0} de l'utilitaire",
+            UpdateSubject = " de l'utilitaire",
             MenuAboutFormat = "nVidiaDriverSilentUpdater {0} sur GitHub",
             MenuQuit = "Quitter",
             TooltipIdle = "nVidiaDriverSilentUpdater",
@@ -117,11 +110,6 @@ namespace nVidiaDriverSilentUpdater.Core
             TooltipUpdating = "Mise à jour du pilote NVIDIA en cours",
             InstalledFormat = "La version {0} est installée. Elle cherche un nouveau pilote NVIDIA chaque jour.",
             UpdatedFormat = "Mise à jour vers la version {0} effectuée.",
-            UpToDateFormat = "La version {0} de l'utilitaire est à jour.",
-            UpdateAvailableFormat = "Mise à jour de l'utilitaire disponible : v{0} (clic droit sur l'icône pour l'installer)",
-            UpdateCheckFailedFormat = "Impossible de vérifier les mises à jour de l'utilitaire : {0}",
-            UpdateDownloading = "Téléchargement de la mise à jour de l'utilitaire…",
-            UpdateFailedFormat = "Échec de la mise à jour de l'utilitaire : {0}",
             UninstallConfirm = "Désinstaller nVidiaDriverSilentUpdater et supprimer ses réglages ? Votre pilote NVIDIA reste installé.",
             UninstallDone = "nVidiaDriverSilentUpdater a été désinstallé.",
             StartFailedFormat = "nVidiaDriverSilentUpdater n'a pas pu démarrer : {0}",

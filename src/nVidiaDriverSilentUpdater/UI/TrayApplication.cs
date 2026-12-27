@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using BinaryRulez;
 using nVidiaDriverSilentUpdater.Core;
 using nVidiaDriverSilentUpdater.Driver;
 using nVidiaDriverSilentUpdater.Setup;
@@ -35,10 +36,9 @@ namespace nVidiaDriverSilentUpdater.UI
         private Stage? _loggedStage;
         private long _loggedTenth;
         private bool _checkingDriver, _updatingDriver, _firstCheckDone;
-        private Action _balloonAction;
 
-        private ReleaseInfo _appUpdate;
-        private bool _appUpdateAnnounced, _updatingApp, _exiting;
+        private readonly UpdateMenu _updates;
+        private bool _exiting;
 
         public TrayApplication(Settings settings, string startupNotice)
         {
@@ -53,7 +53,13 @@ namespace nVidiaDriverSilentUpdater.UI
             _gpu = Gpu.Find();
             _tray = new NotifyIcon { ContextMenuStrip = _menu };
             _tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) OpenWindow(); };
-            _tray.BalloonTipClicked += (s, e) => (_balloonAction ?? OpenWindow)();
+            _updates = new UpdateMenu(_tray, AppInfo.Name, AppInfo.Version, FindAppUpdate, () => L.T == Strings.Fr)
+            {
+                Subject = () => L.T.UpdateSubject,
+                Obstacle = () => _updatingDriver ? L.T.TooltipUpdating : null,
+                CanAnnounce = () => !DriverAvailable, // a driver announcement still on screen keeps its click
+                LogError = Log.Error,
+            };
             RefreshAll();
             _tray.Visible = true;
 
@@ -71,7 +77,7 @@ namespace nVidiaDriverSilentUpdater.UI
             {
                 _timer.Interval = 60 * 60 * 1000;
                 await CheckDriverAsync(false);
-                await CheckAppUpdateAsync(false);
+                await CheckAppUpdateAsync();
             };
             _timer.Start();
         }
@@ -135,7 +141,7 @@ namespace nVidiaDriverSilentUpdater.UI
 
         private async void UpdateDriver()
         {
-            if (_updatingDriver || _checkingDriver || _updatingApp || _exiting) return;
+            if (_updatingDriver || _checkingDriver || _updates.Installing || _exiting) return;
             _gpu = Gpu.Find();
             if (!DriverAvailable)
             {
@@ -313,11 +319,7 @@ namespace nVidiaDriverSilentUpdater.UI
             language.DropDownItems.Add(LanguageItem("Français", "fr"));
             _menu.Items.Add(language);
 
-            bool newer = Updater.IsNewer(_appUpdate);
-            var update = new ToolStripMenuItem(newer ? t.Format(t.MenuInstallUpdateFormat, _appUpdate.Version.ToString(3)) : t.MenuCheckUpdates,
-                null, async (s, e) => await OnAppUpdateMenuAsync()) { Enabled = !_updatingApp && !_updatingDriver };
-            if (newer) update.Font = _boldFont;
-            _menu.Items.Add(update);
+            _updates.AddTo(_menu.Items);
             _menu.Items.Add(t.Format(t.MenuAboutFormat, AppInfo.VersionString), null, (s, e) => OpenPage(AppInfo.RepoUrl));
             _menu.Items.Add(new ToolStripSeparator());
             // Quitting during an update would remove the warning while the setup goes on.
@@ -348,64 +350,22 @@ namespace nVidiaDriverSilentUpdater.UI
         }
 
         /// <param name="onClick">Null: a click on the notification opens the window.</param>
-        private void Notify(string text, ToolTipIcon icon, Action onClick = null)
-        {
-            _balloonAction = onClick;
-            _tray.ShowBalloonTip(5000, "NVIDIA", text, icon);
-        }
+        private void Notify(string text, ToolTipIcon icon, Action onClick = null) => _updates.Notify("NVIDIA", text, icon, onClick ?? OpenWindow);
 
         // ---- Updates of the app itself -----------------------------------------
 
-        private async Task OnAppUpdateMenuAsync()
+        private async Task CheckAppUpdateAsync()
         {
-            if (!Updater.IsNewer(_appUpdate))
-            {
-                await CheckAppUpdateAsync(true);
-                return;
-            }
-            _updatingApp = true;
-            BuildMenu();
-            try
-            {
-                Notify(L.T.UpdateDownloading, ToolTipIcon.Info);
-                await Updater.DownloadAndInstallAsync(_appUpdate);
-                // The downloaded installer signals this instance to quit, then starts the new version.
-            }
-            catch (Exception ex)
-            {
-                Log.Error("Update failed", ex);
-                Notify(L.T.Format(L.T.UpdateFailedFormat, ex.Message), ToolTipIcon.Error);
-                _updatingApp = false;
-                BuildMenu();
-            }
+            if (_updatingDriver || DateTimeOffset.Now - _settings.LastUpdateCheck < CheckPeriod) return;
+            // An update that is waiting is looked up again at the next start, so that it comes back to the menu.
+            if (await _updates.Search(false) && _updates.Available == null) _settings.LastUpdateCheck = DateTimeOffset.Now;
         }
 
-        private async Task CheckAppUpdateAsync(bool interactive)
+        private static AppUpdate FindAppUpdate()
         {
-            if (!interactive && (_updatingDriver || DateTimeOffset.Now - _settings.LastUpdateCheck < CheckPeriod)) return;
-            try
-            {
-                var latest = await Updater.GetLatestAsync();
-                if (_exiting) return;
-                _settings.LastUpdateCheck = DateTimeOffset.Now;
-                if (Updater.IsNewer(latest))
-                {
-                    _appUpdate = latest;
-                    BuildMenu();
-                    // A driver announcement still on screen keeps its click.
-                    if (interactive || !_appUpdateAnnounced && !DriverAvailable)
-                    {
-                        Notify(L.T.Format(L.T.UpdateAvailableFormat, latest.Version.ToString(3)), ToolTipIcon.Info);
-                        _appUpdateAnnounced = true;
-                    }
-                }
-                else if (interactive) Notify(L.T.Format(L.T.UpToDateFormat, AppInfo.VersionString), ToolTipIcon.Info);
-            }
-            catch (Exception ex)
-            {
-                Log.Error("Update check failed", ex);
-                if (interactive && !_exiting) Notify(L.T.Format(L.T.UpdateCheckFailedFormat, ex.Message), ToolTipIcon.Warning);
-            }
+            var latest = Updater.GetLatestAsync().GetAwaiter().GetResult();
+            // The downloaded installer signals this instance to quit, then starts the new version.
+            return Updater.IsNewer(latest) ? new AppUpdate(latest.Version, () => Updater.DownloadAndInstallAsync(latest).GetAwaiter().GetResult()) : null;
         }
 
         // ---- Lifetime ----------------------------------------------------------
@@ -432,6 +392,7 @@ namespace nVidiaDriverSilentUpdater.UI
                 _timer.Dispose();
                 CloseWarning();
                 _tray.Dispose();
+                _updates.Dispose();
                 _menu.Dispose();
                 _window.Dispose();
                 _boldFont.Dispose();
