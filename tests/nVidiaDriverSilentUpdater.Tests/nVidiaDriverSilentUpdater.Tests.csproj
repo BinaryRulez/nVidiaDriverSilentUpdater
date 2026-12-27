@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
     <ProjectReference Include="..\..\src\nVidiaDriverSilentUpdater\nVidiaDriverSilentUpdater.csproj" />
   </ItemGroup>
 

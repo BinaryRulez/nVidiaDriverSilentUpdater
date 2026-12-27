@@ -2,6 +2,13 @@
 
 Pushing a new version to `main` publishes the matching section below as release notes.
 
+## [1.1.0] - 2026-12-27
+
+### Changed
+- Updates of the app itself work the same way as in the other BinaryRulez apps. When one is found, click the notification to install it.
+- Too late to click? *Install update x.y.z of this app* stays in the right-click menu, next to *Check for updates of this app*.
+- If the update has been withdrawn in the meantime, a message says so and the menu entry goes away.
+
 ## [1.0.0] - 2026-12-27
 
 ### Added
