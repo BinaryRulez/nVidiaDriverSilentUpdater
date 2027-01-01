@@ -1,0 +1,42 @@
+name: Long tests
+
+# Real answer from NVIDIA, real download, signature check and silent setup. The runner has no NVIDIA card, so that setup must refuse.
+# They run beside the quick ones, on every pull request. A release does not wait for them.
+
+on:
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**', LICENSE]
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * 1' # NVIDIA may change its site
+
+permissions:
+  contents: read
+
+concurrency:
+  group: long-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live:
+    name: Live test against NVIDIA
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build
+        run: dotnet build src/nVidiaDriverSilentUpdater/nVidiaDriverSilentUpdater.csproj -c Release -o "${{ runner.temp }}/isolated"
+
+      - name: Live test against NVIDIA
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'self-test'
+          $p = Start-Process -FilePath (Join-Path $env:RUNNER_TEMP 'isolated/nVidiaDriverSilentUpdater.exe') -ArgumentList '--live-test', "`"$out`"" -Wait -PassThru
+          Get-Content (Join-Path $out 'live-test.txt') -Encoding utf8
+          if (Test-Path (Join-Path $out 'error.log')) { Get-Content (Join-Path $out 'error.log') -Encoding utf8 }
+          if ($p.ExitCode -ne 0) { throw 'Live test failed' }
