@@ -1,41 +1,53 @@
 name: Build
 
+# Pull request: a quick build and test. What passes is kept.
+# Merge: when Directory.Build.props holds a version that has no release yet, what the pull request has built and tested is published as it is (.github/plan.sh).
+# The long tests are in long-test.yml.
+
 on:
   push:
     branches: [main]
-    tags-ignore: ['**']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**', LICENSE]
   workflow_dispatch:
-
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: false
 
 permissions:
   contents: read
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+      run: ${{ steps.plan.outputs.run }}
+      todo: ${{ steps.plan.outputs.todo }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/plan.sh Directory.Build.props release-windows
+
   build:
     name: Build, test, self-test
+    needs: plan
+    if: contains(needs.plan.outputs.todo, 'release-windows')
     runs-on: windows-latest
-    outputs:
-      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-
-      - name: Read version
-        id: version
-        shell: pwsh
-        run: |
-          [xml]$props = Get-Content Directory.Build.props
-          $v = ($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1).Trim()
-          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid version '$v' in Directory.Build.props" }
-          "version=$v" >> $env:GITHUB_OUTPUT
-          Write-Host "Version $v"
 
       - name: Restore
         run: dotnet restore nVidiaDriverSilentUpdater.sln
@@ -70,19 +82,7 @@ jobs:
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
           } | Set-Content (Join-Path $dist 'SHA256SUMS.txt')
 
-      # Real answer from NVIDIA, real download, signature check and silent setup. The runner has no NVIDIA card, so
       # that setup must refuse. Not blocking: an outage at NVIDIA must not prevent a release.
-      - name: Live test against NVIDIA
-        shell: pwsh
-        continue-on-error: true
-        timeout-minutes: 20
-        run: |
-          $out = Join-Path $env:RUNNER_TEMP 'self-test'
-          $p = Start-Process -FilePath (Join-Path $env:RUNNER_TEMP 'isolated/nVidiaDriverSilentUpdater.exe') -ArgumentList '--live-test', "`"$out`"" -Wait -PassThru
-          Get-Content (Join-Path $out 'live-test.txt') -Encoding utf8
-          if (Test-Path (Join-Path $out 'error.log')) { Get-Content (Join-Path $out 'error.log') -Encoding utf8 }
-          if ($p.ExitCode -ne 0) { throw 'Live test failed' }
-
       - name: Install, start, uninstall
         shell: pwsh
         run: |
@@ -108,7 +108,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: nVidiaDriverSilentUpdater-${{ steps.version.outputs.version }}
+          name: release-windows
           path: dist/
           if-no-files-found: error
 
@@ -120,23 +120,27 @@ jobs:
 
   release:
     name: Publish release
-    needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [plan, build]
+    # The build is skipped when the pull request has done it.
+    if: "!cancelled() && !failure() && needs.plan.outputs.publish == 'true'"
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
         with:
-          name: nVidiaDriverSilentUpdater-${{ needs.build.outputs.version }}
+          name: release-windows
           path: dist
+          run-id: ${{ contains(needs.plan.outputs.todo, 'release-windows') && github.run_id || needs.plan.outputs.run }}
+          github-token: ${{ github.token }}
 
       - name: Create the release if this version is new
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
           tag="v$VERSION"
           if gh release view "$tag" >/dev/null 2>&1; then
